@@ -10,7 +10,11 @@ permissions:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Pinned rather than ubuntu-latest: Python 3.9 reached end of life before
+    # Ubuntu 26.04 images were built, so actions/python-versions publishes no
+    # 3.9 build for them. RHEL 9 and Debian 11 still ship Python 3.9, so the
+    # matrix keeps testing it and the runner stays on an image that has it.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
@@ -29,7 +33,7 @@ jobs:
         run: pytest --cov=unit_doctor --cov-report=term-missing
 
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: test
     steps:
       - uses: actions/checkout@v4
