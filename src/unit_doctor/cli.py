@@ -5,6 +5,7 @@ Exit codes:
     1  warnings found
     2  errors found
     3  could not collect data
+    4  the command line was wrong
 """
 
 from __future__ import annotations
@@ -12,6 +13,7 @@ from __future__ import annotations
 import argparse
 import sys
 from pathlib import Path
+from typing import NoReturn
 
 from . import __version__
 from .checks import DEFAULT_RESTART_THRESHOLD, check_units
@@ -20,16 +22,42 @@ from .models import Severity, Unit
 from .parser import merge, parse_list_units, parse_show
 from .report import render_json, render_table
 
+USAGE_ERROR = 4
+
+
+class _Parser(argparse.ArgumentParser):
+    """Parser that exits with ``USAGE_ERROR`` rather than argparse's own 2.
+
+    Exit code 2 already means "errors found", so a mistyped option must not
+    look like a machine with failed units.
+    """
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        print(f"{self.prog}: error: {message}", file=sys.stderr)
+        raise SystemExit(USAGE_ERROR)
+
+
+def _restart_threshold(value: str) -> int:
+    """Parse --restart-threshold, rejecting values below 1."""
+    try:
+        number = int(value)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{value!r} is not an integer") from None
+    if number < 1:
+        raise argparse.ArgumentTypeError(f"must be at least 1, not {number}")
+    return number
+
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(
+    p = _Parser(
         prog="unit-doctor",
         description="Audit systemd services: failed units, restart loops and missing unit files.",
     )
     p.add_argument("--json", action="store_true", help="print JSON instead of a table")
     p.add_argument(
         "--restart-threshold",
-        type=int,
+        type=_restart_threshold,
         default=DEFAULT_RESTART_THRESHOLD,
         metavar="N",
         help=f"warn when a unit restarted at least N times (default {DEFAULT_RESTART_THRESHOLD})",
@@ -58,10 +86,10 @@ def _load_units(args: argparse.Namespace) -> list[Unit]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
-    if args.restart_threshold < 1:
-        print("unit-doctor: --restart-threshold must be at least 1", file=sys.stderr)
-        return 3
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.show_file is not None and args.list_file is None:
+        parser.error("--show-file needs --list-file, otherwise it would be ignored")
     try:
         units = _load_units(args)
     except (CollectError, OSError) as exc:

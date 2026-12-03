@@ -3,7 +3,7 @@ import subprocess
 
 import pytest
 
-from unit_doctor import collector
+from unit_doctor import cli, collector
 from unit_doctor.cli import main
 from unit_doctor.collector import CollectError
 
@@ -48,8 +48,31 @@ def test_cli_threshold_changes_result(tmp_path):
 
 
 def test_cli_rejects_bad_threshold(capsys):
-    assert main(["--restart-threshold", "0"]) == 3
+    with pytest.raises(SystemExit) as exc:
+        main(["--restart-threshold", "0"])
+    assert exc.value.code == 4
     assert "at least 1" in capsys.readouterr().err
+
+
+def test_cli_rejects_non_numeric_threshold(capsys):
+    """A usage error must not be reported with the code that means errors found."""
+    with pytest.raises(SystemExit) as exc:
+        main(["--restart-threshold", "abc"])
+    assert exc.value.code == 4
+    assert "not an integer" in capsys.readouterr().err
+
+
+def test_cli_rejects_show_file_without_list_file(monkeypatch, capsys):
+    """--show-file alone used to be ignored, silently auditing the local machine."""
+
+    def fail(*_args, **_kw):
+        raise AssertionError("systemctl must not be run when the arguments are wrong")
+
+    monkeypatch.setattr(cli, "collect", fail)
+    with pytest.raises(SystemExit) as exc:
+        main(["--show-file", "show.txt"])
+    assert exc.value.code == 4
+    assert "--show-file needs --list-file" in capsys.readouterr().err
 
 
 def test_cli_missing_file_returns_3(tmp_path, capsys):

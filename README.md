@@ -54,6 +54,7 @@ INFO      slow.service       still-starting     unit is still starting up
 | 1 | Warnings found |
 | 2 | Errors found |
 | 3 | Could not collect data (for example, `systemctl` is missing) |
+| 4 | The command line was wrong |
 
 `systemctl list-units --all` also lists units that were merely mentioned once and that
 nothing refers to any more. Those are inert, so `missing-unit-file` is only reported when
