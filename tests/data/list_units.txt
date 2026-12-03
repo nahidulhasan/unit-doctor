@@ -1,0 +1,9 @@
+ssh.service loaded active running OpenBSD Secure Shell server
+nginx.service loaded active running A high performance web server
+cron.service loaded active running Regular background program processing daemon
+worker.service loaded active running Background job worker
+myapp.service loaded activating auto-restart My Application
+backup.service loaded failed failed Nightly backup job
+slow.service loaded activating start Slow starting service
+old-thing.service not-found inactive dead old-thing.service
+broken.service error inactive dead broken.service

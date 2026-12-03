@@ -1,0 +1,67 @@
+"""Rules that turn a list of units into findings."""
+
+from __future__ import annotations
+
+from .models import Finding, Severity, Unit
+
+DEFAULT_RESTART_THRESHOLD = 3
+
+
+def check_unit(unit: Unit, restart_threshold: int = DEFAULT_RESTART_THRESHOLD) -> list[Finding]:
+    """Return every finding for one unit."""
+    findings: list[Finding] = []
+
+    if unit.load == "error":
+        findings.append(
+            Finding(unit.name, Severity.ERROR, "load-error", "unit file could not be loaded")
+        )
+    elif unit.load == "not-found":
+        findings.append(
+            Finding(
+                unit.name,
+                Severity.WARNING,
+                "missing-unit-file",
+                "unit is referenced but its unit file was not found",
+            )
+        )
+
+    if unit.active == "failed":
+        detail = f"result={unit.result or 'unknown'}"
+        if unit.exit_status is not None:
+            detail += f", exit status {unit.exit_status}"
+        findings.append(Finding(unit.name, Severity.ERROR, "failed", f"unit has failed ({detail})"))
+    elif unit.sub == "auto-restart":
+        findings.append(
+            Finding(
+                unit.name,
+                Severity.WARNING,
+                "restart-loop",
+                "unit is waiting to restart after a failure",
+            )
+        )
+    elif unit.active == "activating":
+        findings.append(
+            Finding(unit.name, Severity.INFO, "still-starting", "unit is still starting up")
+        )
+
+    if unit.restarts >= restart_threshold:
+        findings.append(
+            Finding(
+                unit.name,
+                Severity.WARNING,
+                "many-restarts",
+                f"restarted {unit.restarts} times (threshold {restart_threshold})",
+            )
+        )
+
+    return findings
+
+
+def check_units(
+    units: list[Unit], restart_threshold: int = DEFAULT_RESTART_THRESHOLD
+) -> list[Finding]:
+    """Check all units. Most serious findings come first, then by unit name."""
+    findings: list[Finding] = []
+    for unit in units:
+        findings.extend(check_unit(unit, restart_threshold))
+    return sorted(findings, key=lambda f: (-int(f.severity), f.unit, f.code))

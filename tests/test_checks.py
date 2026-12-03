@@ -1,0 +1,80 @@
+from unit_doctor.checks import check_unit, check_units
+from unit_doctor.models import Severity, Unit
+from unit_doctor.parser import merge, parse_list_units, parse_show
+
+
+def make(**kw) -> Unit:
+    base = {"name": "x.service", "load": "loaded", "active": "active", "sub": "running"}
+    base.update(kw)
+    return Unit(**base)
+
+
+def codes(findings):
+    return {f.code for f in findings}
+
+
+def test_healthy_unit_has_no_findings():
+    assert check_unit(make()) == []
+
+
+def test_failed_unit_is_an_error_with_detail():
+    findings = check_unit(make(active="failed", sub="failed", result="exit-code", exit_status=203))
+    assert len(findings) == 1
+    assert findings[0].severity == Severity.ERROR
+    assert "exit status 203" in findings[0].message
+
+
+def test_failed_unit_without_result_says_unknown():
+    findings = check_unit(make(active="failed", sub="failed"))
+    assert "result=unknown" in findings[0].message
+
+
+def test_auto_restart_is_a_warning():
+    findings = check_unit(make(active="activating", sub="auto-restart"))
+    assert codes(findings) == {"restart-loop"}
+    assert findings[0].severity == Severity.WARNING
+
+
+def test_still_starting_is_info():
+    findings = check_unit(make(active="activating", sub="start"))
+    assert codes(findings) == {"still-starting"}
+    assert findings[0].severity == Severity.INFO
+
+
+def test_restart_threshold_is_respected():
+    assert check_unit(make(restarts=2), restart_threshold=3) == []
+    assert codes(check_unit(make(restarts=3), restart_threshold=3)) == {"many-restarts"}
+    assert codes(check_unit(make(restarts=2), restart_threshold=2)) == {"many-restarts"}
+
+
+def test_missing_unit_file_is_a_warning():
+    findings = check_unit(make(load="not-found", active="inactive", sub="dead"))
+    assert codes(findings) == {"missing-unit-file"}
+
+
+def test_load_error_is_an_error():
+    findings = check_unit(make(load="error", active="inactive", sub="dead"))
+    assert findings[0].severity == Severity.ERROR
+
+
+def test_restart_loop_and_many_restarts_both_reported():
+    findings = check_unit(make(active="activating", sub="auto-restart", restarts=9))
+    assert codes(findings) == {"restart-loop", "many-restarts"}
+
+
+def test_check_units_sorts_most_serious_first(list_file, show_file):
+    units = merge(parse_list_units(list_file.read_text()), parse_show(show_file.read_text()))
+    findings = check_units(units)
+    severities = [int(f.severity) for f in findings]
+    assert severities == sorted(severities, reverse=True)
+    assert findings[0].severity == Severity.ERROR
+    assert {f.unit for f in findings} >= {
+        "backup.service",
+        "myapp.service",
+        "worker.service",
+        "old-thing.service",
+        "broken.service",
+        "slow.service",
+    }
+    healthy = {"ssh.service", "nginx.service", "cron.service"}
+    assert healthy.isdisjoint({f.unit for f in findings})
