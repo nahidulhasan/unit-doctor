@@ -63,6 +63,11 @@ def build_parser() -> argparse.ArgumentParser:
         help=f"warn when a unit restarted at least N times (default {DEFAULT_RESTART_THRESHOLD})",
     )
     p.add_argument(
+        "--strict",
+        action="store_true",
+        help="treat missing unit files as warnings instead of info",
+    )
+    p.add_argument(
         "--list-file",
         type=Path,
         help="read `systemctl list-units` output from a file instead of running systemctl",
@@ -96,7 +101,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"unit-doctor: {exc}", file=sys.stderr)
         return 3
 
-    findings = check_units(units, args.restart_threshold)
+    findings = check_units(units, args.restart_threshold, args.strict)
     render = render_json if args.json else render_table
     print(render(findings, len(units)))
 

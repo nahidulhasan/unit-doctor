@@ -147,15 +147,34 @@ def test_cli_exit_code_0_when_only_orphaned_units(tmp_path, capsys):
     assert "No problems found." in capsys.readouterr().out
 
 
-def test_cli_still_warns_about_referenced_missing_units(
+def test_cli_reports_referenced_missing_units_as_info(
     notfound_list_file, notfound_show_file, capsys
 ):
+    """Dangling references are worth printing but must not fail the exit code."""
     code = main(
         ["--list-file", str(notfound_list_file), "--show-file", str(notfound_show_file)]
     )
     out = capsys.readouterr().out
-    assert code == 1
+    assert code == 0
     assert "referenced.service" in out
+    assert "orphan.service" not in out
+
+
+def test_cli_strict_makes_missing_unit_files_warnings(
+    notfound_list_file, notfound_show_file, capsys
+):
+    code = main(
+        [
+            "--strict",
+            "--list-file",
+            str(notfound_list_file),
+            "--show-file",
+            str(notfound_show_file),
+        ]
+    )
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "WARNING" in out
     assert "orphan.service" not in out
 
 

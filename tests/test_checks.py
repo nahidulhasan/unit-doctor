@@ -47,9 +47,15 @@ def test_restart_threshold_is_respected():
     assert codes(check_unit(make(restarts=2), restart_threshold=2)) == {"many-restarts"}
 
 
-def test_missing_unit_file_is_a_warning():
+def test_missing_unit_file_is_info_by_default():
     findings = check_unit(make(load="not-found", active="inactive", sub="dead"))
     assert codes(findings) == {"missing-unit-file"}
+    assert findings[0].severity == Severity.INFO
+
+
+def test_missing_unit_file_is_warning_in_strict_mode():
+    findings = check_unit(make(load="not-found", active="inactive", sub="dead"), strict=True)
+    assert findings[0].severity == Severity.WARNING
 
 
 def test_load_error_is_an_error():
@@ -95,7 +101,7 @@ def test_referenced_missing_unit_names_what_refers_to_it():
         )
     )
     assert codes(findings) == {"missing-unit-file"}
-    assert findings[0].severity == Severity.WARNING
+    assert findings[0].severity == Severity.INFO
     assert "multi-user.target still refers to it" in findings[0].message
 
 
@@ -121,3 +127,14 @@ def test_check_units_reports_only_referenced_missing_units(
     )
     findings = check_units(units)
     assert {f.unit for f in findings} == {"referenced.service", "required.service"}
+
+
+def test_strict_does_not_resurrect_orphaned_units():
+    """--strict raises severity; it must not undo the orphan filter."""
+    unit = make(load="not-found", active="inactive", sub="dead", referenced_by=())
+    assert check_unit(unit, strict=True) == []
+
+
+def test_strict_leaves_other_severities_alone():
+    findings = check_unit(make(active="activating", sub="start"), strict=True)
+    assert findings[0].severity == Severity.INFO

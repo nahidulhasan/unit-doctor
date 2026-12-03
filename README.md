@@ -30,6 +30,7 @@ Requires Python 3.9 or later and a systemd-based Linux system.
 unit-doctor                          # audit this machine
 unit-doctor --json                   # machine-readable output
 unit-doctor --restart-threshold 5    # warn only after 5 restarts
+unit-doctor --strict                 # treat missing unit files as warnings
 ```
 
 Example output (from the sample data in `tests/data`):
@@ -39,11 +40,11 @@ SEVERITY  UNIT               CODE               MESSAGE
 ERROR     backup.service     failed             unit has failed (result=exit-code, exit status 203)
 ERROR     broken.service     load-error         unit file could not be loaded
 WARNING   myapp.service      restart-loop       unit is waiting to restart after a failure
-WARNING   old-thing.service  missing-unit-file  unit is referenced but its unit file was not found
 WARNING   worker.service     many-restarts      restarted 5 times (threshold 3)
+INFO      old-thing.service  missing-unit-file  unit is referenced but its unit file was not found
 INFO      slow.service       still-starting     unit is still starting up
 
-9 units checked: 2 errors, 3 warnings, 1 info
+9 units checked: 2 errors, 2 warnings, 2 info
 ```
 
 ### Exit codes
@@ -62,6 +63,10 @@ something still requires or wants the unit. If the `RequiredBy` and `WantedBy` p
 were not collected (for example from saved output captured without them), every missing
 unit file is reported, as before.
 
+A dangling reference is a configuration smell rather than a broken service, so it is
+reported as INFO and does not affect the exit code. Pass `--strict` to make it a warning,
+which is useful when a host is meant to have no dangling references at all.
+
 ### Checks
 
 | Code | Severity | Meaning |
@@ -70,7 +75,7 @@ unit file is reported, as before.
 | `load-error` | ERROR | Unit file exists but could not be loaded |
 | `restart-loop` | WARNING | Unit is waiting to restart after a failure |
 | `many-restarts` | WARNING | Restart count reached the threshold (default 3) |
-| `missing-unit-file` | WARNING | A unit still required or wanted by something has no unit file |
+| `missing-unit-file` | INFO (WARNING with `--strict`) | A unit still required or wanted by something has no unit file |
 | `still-starting` | INFO | Unit is still in the activating state |
 
 ### Run against saved output

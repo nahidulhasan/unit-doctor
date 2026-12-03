@@ -7,8 +7,16 @@ from .models import Finding, Severity, Unit
 DEFAULT_RESTART_THRESHOLD = 3
 
 
-def check_unit(unit: Unit, restart_threshold: int = DEFAULT_RESTART_THRESHOLD) -> list[Finding]:
-    """Return every finding for one unit."""
+def check_unit(
+    unit: Unit,
+    restart_threshold: int = DEFAULT_RESTART_THRESHOLD,
+    strict: bool = False,
+) -> list[Finding]:
+    """Return every finding for one unit.
+
+    A missing unit file is reported as INFO unless ``strict`` is set, because a
+    dangling reference is a configuration smell rather than a broken service.
+    """
     findings: list[Finding] = []
 
     if unit.load == "error":
@@ -24,7 +32,8 @@ def check_unit(unit: Unit, restart_threshold: int = DEFAULT_RESTART_THRESHOLD) -
             detail = f"unit file not found but {', '.join(unit.referenced_by)} still refers to it"
         else:
             detail = "unit is referenced but its unit file was not found"
-        findings.append(Finding(unit.name, Severity.WARNING, "missing-unit-file", detail))
+        severity = Severity.WARNING if strict else Severity.INFO
+        findings.append(Finding(unit.name, severity, "missing-unit-file", detail))
 
     if unit.active == "failed":
         detail = f"result={unit.result or 'unknown'}"
@@ -59,10 +68,12 @@ def check_unit(unit: Unit, restart_threshold: int = DEFAULT_RESTART_THRESHOLD) -
 
 
 def check_units(
-    units: list[Unit], restart_threshold: int = DEFAULT_RESTART_THRESHOLD
+    units: list[Unit],
+    restart_threshold: int = DEFAULT_RESTART_THRESHOLD,
+    strict: bool = False,
 ) -> list[Finding]:
     """Check all units. Most serious findings come first, then by unit name."""
     findings: list[Finding] = []
     for unit in units:
-        findings.extend(check_unit(unit, restart_threshold))
+        findings.extend(check_unit(unit, restart_threshold, strict))
     return sorted(findings, key=lambda f: (-int(f.severity), f.unit, f.code))
