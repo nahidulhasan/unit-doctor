@@ -78,3 +78,46 @@ def test_check_units_sorts_most_serious_first(list_file, show_file):
     }
     healthy = {"ssh.service", "nginx.service", "cron.service"}
     assert healthy.isdisjoint({f.unit for f in findings})
+
+
+def test_orphan_missing_unit_is_not_reported():
+    """A not-found unit that nothing refers to is inert, not a problem."""
+    assert check_unit(make(load="not-found", active="inactive", sub="dead", referenced_by=())) == []
+
+
+def test_referenced_missing_unit_names_what_refers_to_it():
+    findings = check_unit(
+        make(
+            load="not-found",
+            active="inactive",
+            sub="dead",
+            referenced_by=("multi-user.target",),
+        )
+    )
+    assert codes(findings) == {"missing-unit-file"}
+    assert findings[0].severity == Severity.WARNING
+    assert "multi-user.target still refers to it" in findings[0].message
+
+
+def test_missing_unit_is_reported_when_references_were_not_collected():
+    findings = check_unit(make(load="not-found", active="inactive", sub="dead", referenced_by=None))
+    assert codes(findings) == {"missing-unit-file"}
+    assert "unit is referenced" in findings[0].message
+
+
+def test_orphans_do_not_hide_other_findings():
+    findings = check_unit(
+        make(load="not-found", active="failed", sub="failed", result="exit-code", referenced_by=())
+    )
+    assert codes(findings) == {"failed"}
+
+
+def test_check_units_reports_only_referenced_missing_units(
+    notfound_list_file, notfound_show_file
+):
+    units = merge(
+        parse_list_units(notfound_list_file.read_text()),
+        parse_show(notfound_show_file.read_text()),
+    )
+    findings = check_units(units)
+    assert {f.unit for f in findings} == {"referenced.service", "required.service"}

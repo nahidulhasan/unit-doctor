@@ -55,6 +55,12 @@ INFO      slow.service       still-starting     unit is still starting up
 | 2 | Errors found |
 | 3 | Could not collect data (for example, `systemctl` is missing) |
 
+`systemctl list-units --all` also lists units that were merely mentioned once and that
+nothing refers to any more. Those are inert, so `missing-unit-file` is only reported when
+something still requires or wants the unit. If the `RequiredBy` and `WantedBy` properties
+were not collected (for example from saved output captured without them), every missing
+unit file is reported, as before.
+
 ### Checks
 
 | Code | Severity | Meaning |
@@ -63,7 +69,7 @@ INFO      slow.service       still-starting     unit is still starting up
 | `load-error` | ERROR | Unit file exists but could not be loaded |
 | `restart-loop` | WARNING | Unit is waiting to restart after a failure |
 | `many-restarts` | WARNING | Restart count reached the threshold (default 3) |
-| `missing-unit-file` | WARNING | Unit is referenced but its file was not found |
+| `missing-unit-file` | WARNING | A unit still required or wanted by something has no unit file |
 | `still-starting` | INFO | Unit is still in the activating state |
 
 ### Run against saved output
@@ -72,7 +78,8 @@ You can check output captured on another machine, which is also how the tests wo
 
 ```bash
 systemctl list-units --type=service --all --plain --no-legend --no-pager > list.txt
-systemctl show -p Id -p NRestarts -p Result -p ExecMainStatus $(awk '{print $1}' list.txt) > show.txt
+systemctl show -p Id -p NRestarts -p Result -p ExecMainStatus -p RequiredBy -p WantedBy \
+    $(awk '{print $1}' list.txt) > show.txt
 unit-doctor --list-file list.txt --show-file show.txt
 ```
 

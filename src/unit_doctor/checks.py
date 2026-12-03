@@ -15,15 +15,16 @@ def check_unit(unit: Unit, restart_threshold: int = DEFAULT_RESTART_THRESHOLD) -
         findings.append(
             Finding(unit.name, Severity.ERROR, "load-error", "unit file could not be loaded")
         )
-    elif unit.load == "not-found":
-        findings.append(
-            Finding(
-                unit.name,
-                Severity.WARNING,
-                "missing-unit-file",
-                "unit is referenced but its unit file was not found",
-            )
-        )
+    elif unit.load == "not-found" and unit.referenced_by != ():
+        # ``systemctl list-units --all`` also lists units that were merely
+        # mentioned once and that nothing refers to any more. Those are inert,
+        # so only report a missing unit file when something still pulls it in
+        # (or when we could not collect that information).
+        if unit.referenced_by:
+            detail = f"unit file not found but {', '.join(unit.referenced_by)} still refers to it"
+        else:
+            detail = "unit is referenced but its unit file was not found"
+        findings.append(Finding(unit.name, Severity.WARNING, "missing-unit-file", detail))
 
     if unit.active == "failed":
         detail = f"result={unit.result or 'unknown'}"

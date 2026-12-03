@@ -17,7 +17,7 @@ LIST_CMD = [
     "--no-legend",
     "--no-pager",
 ]
-SHOW_PROPS = ["Id", "NRestarts", "Result", "ExecMainStatus"]
+SHOW_PROPS = ["Id", "NRestarts", "Result", "ExecMainStatus", "RequiredBy", "WantedBy"]
 
 
 class CollectError(RuntimeError):

@@ -13,3 +13,13 @@ def list_file() -> Path:
 @pytest.fixture
 def show_file() -> Path:
     return DATA / "show.txt"
+
+
+@pytest.fixture
+def notfound_list_file() -> Path:
+    return DATA / "notfound_list.txt"
+
+
+@pytest.fixture
+def notfound_show_file() -> Path:
+    return DATA / "notfound_show.txt"

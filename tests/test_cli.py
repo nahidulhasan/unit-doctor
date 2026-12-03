@@ -106,3 +106,46 @@ def test_collect_with_no_units_returns_empty(monkeypatch):
         lambda cmd, **_kw: subprocess.CompletedProcess(cmd, 0, stdout="", stderr=""),
     )
     assert collector.collect() == []
+
+
+def test_cli_exit_code_0_when_only_orphaned_units(tmp_path, capsys):
+    """A healthy machine with stale not-found leftovers must not exit non-zero."""
+    lst = tmp_path / "list.txt"
+    lst.write_text(
+        "ssh.service loaded active running OpenBSD Secure Shell server\n"
+        "orphan.service not-found inactive dead orphan.service\n"
+    )
+    show = tmp_path / "show.txt"
+    show.write_text(
+        "Id=ssh.service\nRequiredBy=\nWantedBy=multi-user.target\n\n"
+        "Id=orphan.service\nRequiredBy=\nWantedBy=\n"
+    )
+    assert main(["--list-file", str(lst), "--show-file", str(show)]) == 0
+    assert "No problems found." in capsys.readouterr().out
+
+
+def test_cli_still_warns_about_referenced_missing_units(
+    notfound_list_file, notfound_show_file, capsys
+):
+    code = main(
+        ["--list-file", str(notfound_list_file), "--show-file", str(notfound_show_file)]
+    )
+    out = capsys.readouterr().out
+    assert code == 1
+    assert "referenced.service" in out
+    assert "orphan.service" not in out
+
+
+def test_collect_asks_systemctl_for_reference_properties(monkeypatch):
+    monkeypatch.setattr(collector.shutil, "which", lambda _name: "/usr/bin/systemctl")
+    calls = []
+
+    def fake_run(cmd, **_kw):
+        calls.append(cmd)
+        out = "a.service loaded active running A\n" if "list-units" in cmd else "Id=a.service\n"
+        return subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
+
+    monkeypatch.setattr(collector.subprocess, "run", fake_run)
+    collector.collect()
+    assert "RequiredBy" in calls[1]
+    assert "WantedBy" in calls[1]

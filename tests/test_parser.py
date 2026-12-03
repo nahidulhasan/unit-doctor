@@ -64,3 +64,28 @@ def test_merge_ignores_bad_numbers():
     merged = merge([unit], {"x.service": {"NRestarts": "n/a", "ExecMainStatus": ""}})[0]
     assert merged.restarts == 0
     assert merged.exit_status is None
+
+
+def test_merge_collects_referencing_units(notfound_list_file, notfound_show_file):
+    units = merge(
+        parse_list_units(notfound_list_file.read_text()),
+        parse_show(notfound_show_file.read_text()),
+    )
+    by_name = {u.name: u for u in units}
+    assert by_name["referenced.service"].referenced_by == ("multi-user.target",)
+    assert by_name["required.service"].referenced_by == ("myapp.service",)
+    assert by_name["orphan.service"].referenced_by == ()
+
+
+def test_merge_leaves_references_unknown_when_not_collected():
+    unit = Unit("x.service", "not-found", "inactive", "dead")
+    # Output saved before unit-doctor asked for RequiredBy/WantedBy.
+    merged = merge([unit], {"x.service": {"NRestarts": "0"}})[0]
+    assert merged.referenced_by is None
+
+
+def test_merge_deduplicates_and_merges_both_reference_properties():
+    unit = Unit("x.service", "not-found", "inactive", "dead")
+    props = {"x.service": {"RequiredBy": "a.target b.service", "WantedBy": "b.service c.target"}}
+    merged = merge([unit], props)[0]
+    assert merged.referenced_by == ("a.target", "b.service", "c.target")

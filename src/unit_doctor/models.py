@@ -30,6 +30,9 @@ class Unit:
     restarts: int = 0
     result: str = ""
     exit_status: int | None = None
+    # Units that require or want this one. ``None`` means it was not collected,
+    # which is not the same as nothing referencing the unit.
+    referenced_by: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)

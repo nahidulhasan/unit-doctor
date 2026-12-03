@@ -56,6 +56,24 @@ def parse_show(text: str) -> dict[str, dict[str, str]]:
     return result
 
 
+# ``systemctl show`` properties naming the units that pull this one in.
+_REFERENCE_PROPS = ("RequiredBy", "WantedBy")
+
+
+def _references(props: dict[str, str]) -> tuple[str, ...] | None:
+    """Units that require or want this one.
+
+    Returns ``None`` when the properties were not collected at all, so that a
+    unit of unknown provenance is not mistaken for one that nothing references.
+    """
+    if not any(prop in props for prop in _REFERENCE_PROPS):
+        return None
+    names: list[str] = []
+    for prop in _REFERENCE_PROPS:
+        names.extend(props.get(prop, "").split())
+    return tuple(dict.fromkeys(names))
+
+
 def _to_int(value: str | None) -> int | None:
     try:
         return int(value) if value not in (None, "") else None
@@ -64,7 +82,7 @@ def _to_int(value: str | None) -> int | None:
 
 
 def merge(units: list[Unit], props: dict[str, dict[str, str]]) -> list[Unit]:
-    """Attach restart count, result and exit status to each unit."""
+    """Attach restart count, result, exit status and referencing units."""
     merged: list[Unit] = []
     for unit in units:
         p = props.get(unit.name, {})
@@ -74,6 +92,7 @@ def merge(units: list[Unit], props: dict[str, dict[str, str]]) -> list[Unit]:
                 restarts=_to_int(p.get("NRestarts")) or 0,
                 result=p.get("Result", ""),
                 exit_status=_to_int(p.get("ExecMainStatus")),
+                referenced_by=_references(p),
             )
         )
     return merged
