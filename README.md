@@ -1,6 +1,7 @@
 # unit-doctor
 
-[![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
+[![CI](https://github.com/nahidulhasan/unit-doctor/actions/workflows/ci.yml/badge.svg)](https://github.com/nahidulhasan/unit-doctor/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/unit-doctor.svg)](https://pypi.org/project/unit-doctor/)
 
 A small command-line tool that audits systemd services and tells you what needs attention:
 failed units, restart loops, units that keep restarting and unit files that cannot be found.
@@ -17,7 +18,13 @@ can be used by hand or in a monitoring script.
 ## Install
 
 ```bash
-pip install .            # from a clone of this repository
+pip install unit-doctor
+```
+
+Or from a clone of this repository:
+
+```bash
+pip install .
 # or, for development
 pip install -e ".[dev]"
 ```
@@ -118,4 +125,4 @@ and `pytest` before opening a pull request.
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/nahidulhasan/unit-doctor/blob/main/LICENSE).

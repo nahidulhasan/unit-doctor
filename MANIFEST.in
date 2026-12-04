@@ -1,0 +1,4 @@
+# The sdist ships the tests, so it must ship what they need to run.
+include LICENSE
+include tests/conftest.py
+recursive-include tests/data *.txt
